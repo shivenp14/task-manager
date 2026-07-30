@@ -11,6 +11,29 @@ struct TaskColumnSummary: Equatable {
     let estimatedDurationMinutes: Int
 }
 
+struct TaskMutationSnapshot {
+    struct State {
+        let id: UUID
+        let title: String
+        let createdAt: Date
+        let updatedAt: Date
+        let isCompleted: Bool
+        let completedAt: Date?
+        let sortOrder: Double
+        let focusDuration: TimeInterval
+        let stage: TaskStage
+        let previousStage: TaskStage?
+        let previousBoardOrder: Int?
+        let estimatedDurationMinutes: Int
+        let boardOrder: Int
+        let remoteIdentifier: String?
+        let remoteModifiedAt: Date?
+        let hasPendingSync: Bool
+    }
+
+    let states: [State]
+}
+
 @MainActor
 struct TaskRepository {
     nonisolated static let maximumEstimatedDurationMinutes = 24 * 60
@@ -153,6 +176,97 @@ struct TaskRepository {
     func delete(_ task: TaskRecord) {
         modelContext.delete(task)
         save()
+    }
+
+    func snapshot(of tasks: [TaskRecord]) -> TaskMutationSnapshot {
+        TaskMutationSnapshot(states: tasks.map {
+            TaskMutationSnapshot.State(
+                id: $0.id,
+                title: $0.title,
+                createdAt: $0.createdAt,
+                updatedAt: $0.updatedAt,
+                isCompleted: $0.isCompleted,
+                completedAt: $0.completedAt,
+                sortOrder: $0.sortOrder,
+                focusDuration: $0.focusDuration,
+                stage: $0.stage,
+                previousStage: $0.previousStage,
+                previousBoardOrder: $0.previousBoardOrder,
+                estimatedDurationMinutes: $0.estimatedDurationMinutes,
+                boardOrder: $0.boardOrder,
+                remoteIdentifier: $0.remoteIdentifier,
+                remoteModifiedAt: $0.remoteModifiedAt,
+                hasPendingSync: $0.hasPendingSync
+            )
+        })
+    }
+
+    func allTasks() -> [TaskRecord] {
+        (try? modelContext.fetch(FetchDescriptor<TaskRecord>())) ?? []
+    }
+
+    /// Restores the complete pre-mutation board state. Missing records are
+    /// recreated so deletion uses the same non-modal Undo path as other edits.
+    @discardableResult
+    func restore(_ snapshot: TaskMutationSnapshot, among currentTasks: [TaskRecord]) -> [TaskRecord] {
+        var currentByID = Dictionary(uniqueKeysWithValues: currentTasks.map { ($0.id, $0) })
+        var restored: [TaskRecord] = []
+
+        for state in snapshot.states {
+            let task: TaskRecord
+            if let existing = currentByID.removeValue(forKey: state.id) {
+                task = existing
+            } else {
+                task = TaskRecord(
+                    title: state.title,
+                    sortOrder: state.sortOrder,
+                    focusDuration: state.focusDuration,
+                    stage: state.stage,
+                    previousStage: state.previousStage,
+                    previousBoardOrder: state.previousBoardOrder,
+                    estimatedDurationMinutes: state.estimatedDurationMinutes,
+                    boardOrder: state.boardOrder,
+                    now: state.createdAt
+                )
+                task.id = state.id
+                modelContext.insert(task)
+            }
+
+            task.title = state.title
+            task.createdAt = state.createdAt
+            task.updatedAt = state.updatedAt
+            task.isCompleted = state.isCompleted
+            task.completedAt = state.completedAt
+            task.sortOrder = state.sortOrder
+            task.focusDuration = state.focusDuration
+            task.stage = state.stage
+            task.previousStage = state.previousStage
+            task.previousBoardOrder = state.previousBoardOrder
+            task.estimatedDurationMinutes = state.estimatedDurationMinutes
+            task.boardOrder = state.boardOrder
+            task.remoteIdentifier = state.remoteIdentifier
+            task.remoteModifiedAt = state.remoteModifiedAt
+            task.hasPendingSync = state.hasPendingSync
+            restored.append(task)
+        }
+
+        let extras = Array(currentByID.values)
+        for stage in TaskStage.allCases {
+            let captured = restored
+                .filter { !$0.isCompleted && $0.stage == stage }
+                .sorted(by: boardOrderComparator)
+            let remaining = extras
+                .filter { !$0.isCompleted && $0.stage == stage }
+                .sorted(by: boardOrderComparator)
+            assignBoardOrder(to: captured + remaining)
+        }
+        assignBoardOrder(
+            to: restored.filter(\.isCompleted).sorted(by: boardOrderComparator)
+                + extras.filter(\.isCompleted).sorted(by: boardOrderComparator)
+        )
+
+        save()
+        return restored + extras
     }
 
     func activeTasks(in stage: TaskStage, from tasks: [TaskRecord]) -> [TaskRecord] {

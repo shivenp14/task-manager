@@ -1,8 +1,8 @@
 # Focus Tasks
 
 Focus Tasks is a local-first macOS task manager built around a focused working
-queue. Plan work on a Kanban board, select a short list of tasks, and work
-through them one at a time with an independent countdown timer for each task.
+queue. Plan work on a Kanban board, order the tasks in Today, and start that
+complete list as a focus session with an independent timer for each task.
 
 The app is native SwiftUI and AppKit. It does not require an account, network
 connection, API key, or Codex subscription at runtime.
@@ -11,7 +11,7 @@ connection, API key, or Codex subscription at runtime.
 
 - Create, edit, complete, restore, filter, and delete tasks
 - Organize tasks across a Kanban board
-- Build and reorder a focused task queue
+- Use the ordered Today column as the focused task queue
 - Run independent, timestamp-based timers for queued tasks
 - Pause, resume, switch tasks, and change task duration
 - Keep focus-session state while the compact side panel is hidden
@@ -49,6 +49,7 @@ swift test
 - `Tests/FocusTasksTests/` — automated tests
 - `PRODUCT.md` — product goals and constraints
 - `DESIGN.md` — visual and interaction design system
+- `KANBAN_BOARD_SPEC.md` — approved Kanban behavior and implementation requirements
 
 ## Privacy and credentials
 

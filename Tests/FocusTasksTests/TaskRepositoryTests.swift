@@ -180,6 +180,67 @@ struct TaskRepositoryTests {
         #expect(repository.orderedFocusTasks(selectedIDs: [today.id, done.id, backlog.id], from: tasks).map(\.id) == [today.id, backlog.id])
     }
 
+    @Test func todayFocusQueueUsesEveryActiveTaskInVisibleBoardOrder() throws {
+        let (repository, _) = try makeRepository()
+        let first = try repository.create(title: "First", estimatedDurationMinutes: 25, stage: .today, after: [])
+        let second = try repository.create(title: "Second", estimatedDurationMinutes: 15, stage: .today, after: [first])
+        let third = try repository.create(title: "Third", estimatedDurationMinutes: 45, stage: .today, after: [first, second])
+        let backlog = try repository.create(title: "Backlog", estimatedDurationMinutes: 30, stage: .backlog, after: [first, second, third])
+        let tasks = [backlog, third, first, second]
+
+        repository.reorder(third, to: 0, in: .today, among: tasks)
+
+        #expect(repository.activeTasks(in: .today, from: tasks).map(\.id) == [third.id, first.id, second.id])
+    }
+
+    @Test func mutationSnapshotRestoresCompletionStageAndBoardPosition() throws {
+        let (repository, _) = try makeRepository()
+        let first = try repository.create(title: "First", estimatedDurationMinutes: 25, stage: .today, after: [])
+        let task = try repository.create(title: "Task", estimatedDurationMinutes: 25, stage: .today, after: [first])
+        let last = try repository.create(title: "Last", estimatedDurationMinutes: 25, stage: .today, after: [first, task])
+        let tasks = [first, task, last]
+        let snapshot = repository.snapshot(of: tasks)
+
+        repository.complete(task, among: tasks)
+        _ = repository.restore(snapshot, among: tasks)
+
+        #expect(!task.isCompleted)
+        #expect(task.stage == .today)
+        #expect(repository.activeTasks(in: .today, from: tasks).map(\.title) == ["First", "Task", "Last"])
+        #expect(repository.activeTasks(in: .today, from: tasks).map(\.boardOrder) == [0, 1, 2])
+    }
+
+    @Test func mutationSnapshotRecreatesADeletedTaskWithItsIdentityAndPosition() throws {
+        let (repository, _) = try makeRepository()
+        let first = try repository.create(title: "First", estimatedDurationMinutes: 25, stage: .backlog, after: [])
+        let task = try repository.create(title: "Deleted", estimatedDurationMinutes: 35, stage: .backlog, after: [first])
+        let last = try repository.create(title: "Last", estimatedDurationMinutes: 25, stage: .backlog, after: [first, task])
+        let tasks = [first, task, last]
+        let taskID = task.id
+        let snapshot = repository.snapshot(of: tasks)
+
+        repository.delete(task)
+        let restored = repository.restore(snapshot, among: [first, last])
+
+        #expect(restored.first(where: { $0.id == taskID })?.title == "Deleted")
+        #expect(repository.activeTasks(in: .backlog, from: restored).map(\.title) == ["First", "Deleted", "Last"])
+    }
+
+    @Test func mutationUndoKeepsTasksCreatedAfterTheSnapshotInStableOrder() throws {
+        let (repository, _) = try makeRepository()
+        let first = try repository.create(title: "First", estimatedDurationMinutes: 25, stage: .today, after: [])
+        let task = try repository.create(title: "Task", estimatedDurationMinutes: 25, stage: .today, after: [first])
+        let snapshot = repository.snapshot(of: [first, task])
+
+        repository.complete(task, among: [first, task])
+        let later = try repository.create(title: "Later", estimatedDurationMinutes: 25, stage: .today, after: [first, task])
+        let restored = repository.restore(snapshot, among: repository.allTasks())
+
+        #expect(repository.activeTasks(in: .today, from: restored).map(\.title) == ["First", "Task", "Later"])
+        #expect(repository.activeTasks(in: .today, from: restored).map(\.boardOrder) == [0, 1, 2])
+        #expect(later.id == restored.first(where: { $0.title == "Later" })?.id)
+    }
+
     private func makeRepository() throws -> (TaskRepository, ModelContainer) {
         let configuration = ModelConfiguration(isStoredInMemoryOnly: true)
         let container = try ModelContainer(

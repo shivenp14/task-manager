@@ -14,6 +14,8 @@ struct ValidatedTaskEntry: Equatable {
 }
 
 enum InlineTaskEntryValidator {
+    static let defaultDuration = "25"
+
     static func validate(
         title: String,
         duration: String,
@@ -38,7 +40,7 @@ struct InlineTaskEntryView: View {
     let onCancel: () -> Void
 
     @State private var title = ""
-    @State private var duration = ""
+    @State private var duration = InlineTaskEntryValidator.defaultDuration
     @State private var durationUnit = TaskDurationUnit.minutes
     @State private var validationError: TaskValidationError?
     @FocusState private var focusedField: Field?
@@ -77,14 +79,14 @@ struct InlineTaskEntryView: View {
             if let validationError {
                 Text(message(for: validationError))
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(FocusTheme.pausedAccent)
+                    .foregroundStyle(Color.red)
                     .padding(.horizontal, 8)
                     .padding(.vertical, 5)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(FocusTheme.pausedAccent.opacity(0.1), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+                    .background(FocusTheme.raisedBackground, in: RoundedRectangle(cornerRadius: 6, style: .continuous))
                     .overlay {
                         RoundedRectangle(cornerRadius: 6, style: .continuous)
-                            .stroke(FocusTheme.pausedAccent.opacity(0.35), lineWidth: 1)
+                            .stroke(Color.red.opacity(0.65), lineWidth: 1)
                     }
                     .fixedSize(horizontal: false, vertical: true)
                     .accessibilityLabel("Error: \(message(for: validationError))")
@@ -92,10 +94,10 @@ struct InlineTaskEntryView: View {
 
             HStack(spacing: 8) {
                 Button("Cancel", action: cancel)
-                    .buttonStyle(FocusActionButtonStyle(prominent: false))
+                    .buttonStyle(FocusActionButtonStyle(prominent: false, accent: FocusTheme.signalAccent))
                 Spacer()
                 Button("Add", action: submit)
-                    .buttonStyle(FocusActionButtonStyle(prominent: true))
+                    .buttonStyle(FocusActionButtonStyle(prominent: true, accent: FocusTheme.signalAccent))
                     .disabled(!canSubmit)
                     .keyboardShortcut(.return, modifiers: [.command])
             }
@@ -147,7 +149,7 @@ struct InlineTaskEntryView: View {
             )
             try onCreate(entry.title, entry.estimatedDurationMinutes)
             title = ""
-            duration = ""
+            duration = InlineTaskEntryValidator.defaultDuration
             validationError = nil
             focusedField = .title
         } catch let error as TaskValidationError {
@@ -178,7 +180,7 @@ private extension View {
         padding(.horizontal, 8)
             .frame(minHeight: 34)
             .background(
-                FocusTheme.appBackground.opacity(0.72),
+                FocusTheme.appBackground,
                 in: RoundedRectangle(cornerRadius: 6, style: .continuous)
             )
             .overlay {

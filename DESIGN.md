@@ -163,6 +163,8 @@ The palette progresses from near-black canvas to charcoal regions and cards, wit
 
 The main window opens as a full-width Kanban planning surface. Its persistent stages—Backlog, This Week, Today, and Done—read as separate bounded regions arranged horizontally. Each region owns its header, task stack, inline creation control, and any local summary. At the minimum window size, horizontal scrolling is acceptable; column contents remain vertically scannable.
 
+`KANBAN_BOARD_SPEC.md` is the binding surface specification for the board. It defines the approved equal-width column layout, Today emphasis, task-card affordances, 25-minute creation default, all-Today focus behavior, mutation recovery, and acceptance criteria.
+
 The compact focus view anchors to the side of the display and becomes the primary working environment during a session. It keeps the active task, timer, controls, and curated queue within one narrow visual field. The main window may remain available but becomes operationally secondary.
 
 Spacing follows a compact four-point rhythm. Regions use enough outer breathing room to remain distinct, while cards use tighter internal spacing for efficient scanning. Repeated gaps separate items; separator lines do not substitute for spacing.

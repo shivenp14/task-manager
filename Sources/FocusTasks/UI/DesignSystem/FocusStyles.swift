@@ -27,6 +27,7 @@ extension View {
 
 struct FocusActionButtonStyle: ButtonStyle {
     let prominent: Bool
+    var accent: Color = FocusTheme.focusAccent
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.isFocused) private var isFocused
 
@@ -37,13 +38,13 @@ struct FocusActionButtonStyle: ButtonStyle {
             .padding(.horizontal, 16)
             .frame(minHeight: FocusTheme.minimumInteractiveTarget)
             .background(
-                prominent ? FocusTheme.focusAccent : FocusTheme.raisedBackground,
+                prominent ? accent : FocusTheme.raisedBackground,
                 in: RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
             )
             .overlay {
                 RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
                     .stroke(
-                        isFocused ? FocusTheme.focusAccent : (prominent ? .clear : FocusTheme.border),
+                        isFocused ? accent : (prominent ? .clear : FocusTheme.border),
                         lineWidth: isFocused ? 2 : 1
                     )
             }

@@ -27,7 +27,7 @@ struct KanbanTaskCard: View {
 
     var body: some View {
         cardPresentation
-            .opacity(task.id == draggingTaskID ? 0.25 : (task.isCompleted ? 0.68 : 1))
+            .opacity(task.id == draggingTaskID ? 0.25 : 1)
             .onHover { isHovered = $0 }
             .animation(reduceMotion ? nil : FocusTheme.Motion.quick, value: isHovered)
             .accessibilityElement(children: .contain)
@@ -82,11 +82,13 @@ struct KanbanTaskCard: View {
                                 isPointerPressed = false
                             }
                         },
+                        onDoubleClick: beginRenaming,
                         onStarted: onDragStarted,
                         onEnded: onDragEnded
                     )
                 }
             }
+            .overlay { pointerControls }
             .contextMenu { cardActions }
             .focusable(interactions: .activate)
             .focused($isKeyboardFocused)
@@ -130,9 +132,11 @@ struct KanbanTaskCard: View {
     @ViewBuilder
     private var cardLayout: some View {
         HStack(alignment: .top, spacing: 9) {
+            Color.clear
+                .frame(width: 22, height: 22)
             VStack(alignment: .leading, spacing: 9) {
                 Text(task.title)
-                    .font(.system(size: 12, weight: .medium))
+                    .font(.system(size: 13, weight: .medium))
                     .foregroundStyle(titleColor)
                     .strikethrough(task.isCompleted, color: FocusTheme.tertiaryText)
                     .lineLimit(2)
@@ -147,9 +151,54 @@ struct KanbanTaskCard: View {
                     Spacer(minLength: 0)
                 }
                 .font(.system(size: 10))
-                .foregroundStyle(task.isCompleted ? FocusTheme.tertiaryText.opacity(0.75) : FocusTheme.tertiaryText)
+                .foregroundStyle(task.isCompleted ? FocusTheme.tertiaryText : FocusTheme.secondaryText)
             }
+            Color.clear
+                .frame(width: 43, height: 22)
         }
+    }
+
+    private var pointerControls: some View {
+        HStack(alignment: .center, spacing: 0) {
+            Button(action: onToggleCompletion) {
+                Image(systemName: task.isCompleted ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(task.isCompleted ? FocusTheme.signalAccent : FocusTheme.secondaryText)
+                    .frame(width: 28, height: 28)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .help(task.isCompleted ? "Restore task" : "Mark task done")
+
+            Spacer()
+
+            HStack(spacing: 0) {
+                Image(systemName: "line.3.horizontal")
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(FocusTheme.tertiaryText)
+                    .frame(width: 18, height: 28)
+                    .help("Drag to move")
+
+                Menu {
+                    cardActions
+                } label: {
+                    Image(systemName: "ellipsis")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(FocusTheme.primaryText)
+                        .frame(width: 26, height: 28)
+                        .contentShape(Rectangle())
+                }
+                .menuStyle(.borderlessButton)
+                .menuIndicator(.hidden)
+                .frame(width: 26, height: 28)
+                .help("Task actions")
+            }
+            .opacity(isHovered || isKeyboardFocused ? 1 : 0)
+            .allowsHitTesting(isHovered || isKeyboardFocused)
+        }
+        .padding(.leading, 6)
+        .padding(.trailing, 7)
+        .frame(maxHeight: .infinity, alignment: .center)
     }
 
     @ViewBuilder
@@ -175,16 +224,16 @@ struct KanbanTaskCard: View {
     }
 
     private var cardShape: RoundedRectangle {
-        RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
+        RoundedRectangle(cornerRadius: FocusTheme.Radius.card, style: .continuous)
     }
 
     private var cardBackground: Color {
-        if isHovered && !task.isCompleted { return FocusTheme.hoverBackground }
+        if isHovered { return FocusTheme.hoverBackground }
         return FocusTheme.raisedBackground
     }
 
     private var cardBorder: Color {
-        return isHovered && !task.isCompleted ? FocusTheme.border.opacity(1.7) : FocusTheme.border
+        isHovered ? FocusTheme.secondaryText.opacity(0.35) : FocusTheme.border
     }
 
     private var titleColor: Color {

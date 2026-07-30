@@ -2,6 +2,49 @@ import AppKit
 import SwiftUI
 import UniformTypeIdentifiers
 
+private struct BoardToast: Identifiable {
+    let id = UUID()
+    let message: String
+    let undo: () -> Void
+}
+
+struct KanbanDropIndicatorState: Equatable {
+    var insertionIndex: Int?
+    var isDropTarget = false
+    var isColumnDropTarget = false
+
+    mutating func setCardTarget(_ targeted: Bool, index: Int, taskCount: Int) {
+        if targeted {
+            insertionIndex = index
+            isDropTarget = true
+        } else if insertionIndex == index {
+            insertionIndex = isColumnDropTarget ? taskCount : nil
+            isDropTarget = isColumnDropTarget
+        }
+    }
+
+    mutating func setColumnTarget(_ targeted: Bool, taskCount: Int) {
+        isColumnDropTarget = targeted
+        if targeted {
+            isDropTarget = true
+            if insertionIndex == nil {
+                insertionIndex = taskCount
+            }
+        } else {
+            if insertionIndex == taskCount {
+                insertionIndex = nil
+            }
+            isDropTarget = insertionIndex != nil
+        }
+    }
+
+    mutating func clear() {
+        insertionIndex = nil
+        isDropTarget = false
+        isColumnDropTarget = false
+    }
+}
+
 struct KanbanBoardView: View {
     let tasks: [TaskRecord]
     let repository: TaskRepository
@@ -9,6 +52,7 @@ struct KanbanBoardView: View {
 
     @State private var keyboardFocusedCardID: UUID?
     @State private var draggingTaskID: UUID?
+    @State private var toast: BoardToast?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
@@ -21,6 +65,7 @@ struct KanbanBoardView: View {
                         KanbanColumnView(
                             title: title(for: stage),
                             summary: repository.summary(for: stage, from: tasks),
+                            completedTodayCount: nil,
                             tasks: repository.activeTasks(in: stage, from: tasks),
                             isToday: stage == .today,
                             stage: stage,
@@ -50,6 +95,7 @@ struct KanbanBoardView: View {
                             count: repository.completedTasks(from: tasks).count,
                             estimatedDurationMinutes: 0
                         ),
+                        completedTodayCount: completedTodayCount,
                         tasks: repository.completedTasks(from: tasks),
                         isToday: false,
                         stage: nil,
@@ -69,13 +115,61 @@ struct KanbanBoardView: View {
                 .padding(14)
                 .frame(minHeight: proxy.size.height)
             }
-            .scrollIndicators(.visible)
+            .scrollIndicators(.automatic)
         }
         .background(FocusTheme.appBackground)
+        .overlay(alignment: .bottom) {
+            if let toast {
+                mutationToast(toast)
+                    .padding(.bottom, 18)
+                    .transition(.opacity.combined(with: .move(edge: .bottom)))
+            }
+        }
+        .task(id: toast?.id) {
+            guard let toastID = toast?.id else { return }
+            try? await Task.sleep(for: .seconds(5))
+            guard toast?.id == toastID else { return }
+            withAnimation(reduceMotion ? nil : FocusTheme.Motion.standard) {
+                toast = nil
+            }
+        }
         .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded(clearKeyboardFocus))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Task board")
+    }
+
+    private var completedTodayCount: Int {
+        tasks.lazy.filter {
+            $0.isCompleted && $0.completedAt.map(Calendar.current.isDateInToday) == true
+        }.count
+    }
+
+    private func mutationToast(_ toast: BoardToast) -> some View {
+        HStack(spacing: 14) {
+            Text(toast.message)
+                .font(.system(size: 12, weight: .medium))
+            Button("Undo") {
+                toast.undo()
+                withAnimation(reduceMotion ? nil : FocusTheme.Motion.quick) {
+                    self.toast = nil
+                }
+            }
+            .buttonStyle(.plain)
+            .font(.system(size: 12, weight: .semibold))
+            .foregroundStyle(FocusTheme.signalAccent)
+        }
+        .foregroundStyle(FocusTheme.primaryText)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 38)
+        .background(
+            FocusTheme.raisedBackground,
+            in: RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
+        )
+        .overlay {
+            RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
+                .stroke(FocusTheme.border, lineWidth: 1)
+        }
     }
 
     private func title(for stage: TaskStage) -> String {
@@ -87,9 +181,11 @@ struct KanbanBoardView: View {
     }
 
     private func delete(_ task: TaskRecord) {
+        let snapshot = repository.snapshot(of: tasks)
         animateMutation {
             repository.delete(task)
         }
+        showToast("Task deleted", snapshot: snapshot)
     }
 
     private func create(title: String, duration: Int, in stage: TaskStage) throws {
@@ -104,13 +200,17 @@ struct KanbanBoardView: View {
     }
 
     private func toggleCompletion(_ task: TaskRecord) {
+        let wasCompleted = task.isCompleted
+        let snapshot = repository.snapshot(of: tasks)
         animateMutation {
             repository.toggleCompletion(for: task, among: tasks)
         }
+        showToast(wasCompleted ? "Task restored" : "Task completed", snapshot: snapshot)
         announce(task, movedTo: task.isCompleted ? "Done" : title(for: task.stage))
     }
 
     private func move(_ task: TaskRecord, to stage: TaskStage) {
+        let snapshot = repository.snapshot(of: tasks)
         animateMutation {
             if task.isCompleted {
                 repository.restore(task, to: stage, among: tasks)
@@ -118,11 +218,15 @@ struct KanbanBoardView: View {
                 repository.move(task, to: stage, among: tasks)
             }
         }
+        showToast("Moved to \(title(for: stage))", snapshot: snapshot)
         announce(task, movedTo: title(for: stage))
     }
 
     private func drop(_ taskID: UUID, into stage: TaskStage?, at index: Int?) {
         guard let task = tasks.first(where: { $0.id == taskID }) else { return }
+        let wasCompleted = task.isCompleted
+        let sourceStage = task.stage
+        let snapshot = repository.snapshot(of: tasks)
 
         animateMutation {
             guard let stage else {
@@ -158,6 +262,10 @@ struct KanbanBoardView: View {
             }
             announce(task, movedTo: title(for: stage))
         }
+        let destinationTitle = stage.map(title(for:)) ?? "Done"
+        if wasCompleted || stage == nil || sourceStage != stage {
+            showToast("Moved to \(destinationTitle)", snapshot: snapshot)
+        }
     }
 
     private func reorder(_ task: TaskRecord, to index: Int) {
@@ -185,6 +293,17 @@ struct KanbanBoardView: View {
         withAnimation(reduceMotion ? nil : FocusTheme.Motion.quick, action)
     }
 
+    private func showToast(_ message: String, snapshot: TaskMutationSnapshot) {
+        let nextToast = BoardToast(message: message) {
+            animateMutation {
+                _ = repository.restore(snapshot, among: repository.allTasks())
+            }
+        }
+        withAnimation(reduceMotion ? nil : FocusTheme.Motion.standard) {
+            toast = nextToast
+        }
+    }
+
     private func announce(_ task: TaskRecord, movedTo column: String) {
         let columnTasks = task.isCompleted
             ? repository.completedTasks(from: tasks)
@@ -209,6 +328,7 @@ struct KanbanBoardView: View {
 struct KanbanColumnView: View {
     let title: String
     let summary: TaskColumnSummary
+    let completedTodayCount: Int?
     let tasks: [TaskRecord]
     let isToday: Bool
     let stage: TaskStage?
@@ -226,32 +346,34 @@ struct KanbanColumnView: View {
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isAddingTask = false
-    @State private var isDropTarget = false
-    @State private var isColumnDropTarget = false
-    @State private var insertionIndex: Int?
+    @State private var dropIndicatorState = KanbanDropIndicatorState()
+    @State private var isAddTaskHovered = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             columnHeader
-            Rectangle()
-                .fill(isToday ? FocusTheme.focusAccent.opacity(0.55) : FocusTheme.border)
-                .frame(height: 1)
 
-            ScrollView(.vertical) {
-                LazyVStack(alignment: .leading, spacing: 8) {
-                    if tasks.isEmpty {
-                        if stage != nil {
-                            addTaskControl
-                        }
-                        emptyState
-                    } else {
-                        taskCards
-                        if stage != nil {
-                            addTaskControl
+            GeometryReader { stackProxy in
+                ScrollView(.vertical) {
+                    LazyVStack(alignment: .leading, spacing: 8) {
+                        if tasks.isEmpty {
+                            if stage != nil {
+                                addTaskControl
+                            }
+                            emptyState
+                                .frame(
+                                    minHeight: max(144, stackProxy.size.height - (stage == nil ? 20 : 64))
+                                )
+                        } else {
+                            taskCards
+                            if stage != nil {
+                                addTaskControl
+                            }
                         }
                     }
+                    .padding(10)
                 }
-                .padding(10)
+                .frame(maxHeight: .infinity)
             }
             .frame(maxHeight: .infinity)
 
@@ -262,20 +384,12 @@ struct KanbanColumnView: View {
         .frame(width: width)
         .frame(maxHeight: .infinity, alignment: .top)
         .background(
-            FocusTheme.sidebarBackground.opacity(0.62),
-            in: RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
+            FocusTheme.sidebarBackground,
+            in: RoundedRectangle(cornerRadius: FocusTheme.Radius.region, style: .continuous)
         )
         .overlay {
-            if isToday {
-                RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
-                    .fill(FocusTheme.todayTint)
-                    .allowsHitTesting(false)
-                    .accessibilityHidden(true)
-            }
-        }
-        .overlay {
-            RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
-                .stroke(columnBorder, lineWidth: isDropTarget ? 1.5 : 1)
+            RoundedRectangle(cornerRadius: FocusTheme.Radius.region, style: .continuous)
+                .stroke(columnBorder, lineWidth: isToday || dropIndicatorState.isDropTarget ? 1.5 : 1)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
@@ -298,9 +412,6 @@ struct KanbanColumnView: View {
     @ViewBuilder
     private var taskCards: some View {
         ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
-            if insertionIndex == index {
-                insertionIndicator
-            }
             KanbanTaskCard(
                 task: task,
                 onRename: { onRename(task, $0) },
@@ -317,14 +428,23 @@ struct KanbanColumnView: View {
                  onDragStarted: { draggingTaskID = task.id },
                  onDragEnded: resetDropState
              )
+            .overlay(alignment: .top) {
+                if dropIndicatorState.insertionIndex == index {
+                    insertionIndicator
+                        .offset(y: -9)
+                }
+            }
+            .overlay(alignment: .bottom) {
+                if index == tasks.count - 1, dropIndicatorState.insertionIndex == tasks.count {
+                    insertionIndicator
+                        .offset(y: 9)
+                }
+            }
             .dropDestination(for: String.self) { items, _ in
                 handleDrop(items, at: index)
             } isTargeted: { targeted in
                 setInsertionTarget(targeted, index: index)
             }
-        }
-        if insertionIndex == tasks.count {
-            insertionIndicator
         }
     }
 
@@ -353,15 +473,16 @@ struct KanbanColumnView: View {
     private var insertionIndicator: some View {
         HStack(spacing: 5) {
             Circle()
-                .fill(isToday ? FocusTheme.focusAccent : FocusTheme.accent)
+                .fill(FocusTheme.signalAccent)
                 .frame(width: 5, height: 5)
             Rectangle()
-                .fill(isToday ? FocusTheme.focusAccent : FocusTheme.accent)
+                .fill(FocusTheme.signalAccent)
                 .frame(height: 2)
         }
         .padding(.horizontal, 2)
         .frame(height: 10)
         .transition(.opacity)
+        .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
 
@@ -377,13 +498,18 @@ struct KanbanColumnView: View {
             Button { setAddingTask(true) } label: {
                 Label("Add Task", systemImage: "plus")
                     .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(FocusTheme.secondaryText)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 4)
+                    .foregroundStyle(isAddTaskHovered ? FocusTheme.primaryText : FocusTheme.secondaryText)
+                    .padding(.horizontal, 8)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                    .frame(minHeight: 30)
+                    .frame(minHeight: 32)
+                    .background(
+                        isAddTaskHovered ? FocusTheme.hoverBackground : Color.clear,
+                        in: RoundedRectangle(cornerRadius: FocusTheme.Radius.control, style: .continuous)
+                    )
+                    .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .onHover { isAddTaskHovered = $0 }
             .accessibilityLabel("Add task to \(title)")
             .transition(.opacity.combined(with: .offset(y: 4)))
         }
@@ -401,43 +527,23 @@ struct KanbanColumnView: View {
 
     private func setInsertionTarget(_ targeted: Bool, index: Int) {
         guard draggingTaskID != nil else {
-            resetDropState()
+            clearDropIndicators()
             return
         }
 
         withAnimation(reduceMotion ? nil : FocusTheme.Motion.quick) {
-            if targeted {
-                insertionIndex = index
-                isDropTarget = true
-            } else if insertionIndex == index {
-                insertionIndex = nil
-                isDropTarget = isColumnDropTarget
-                if !isColumnDropTarget {
-                    draggingTaskID = nil
-                }
-            }
+            dropIndicatorState.setCardTarget(targeted, index: index, taskCount: tasks.count)
         }
     }
 
     private func setColumnDropTarget(_ targeted: Bool) {
         guard draggingTaskID != nil else {
-            resetDropState()
+            clearDropIndicators()
             return
         }
 
         withAnimation(reduceMotion ? nil : FocusTheme.Motion.quick) {
-            isColumnDropTarget = targeted
-            if targeted {
-                isDropTarget = true
-                insertionIndex = tasks.count
-            } else if insertionIndex == tasks.count {
-                insertionIndex = nil
-                isDropTarget = false
-            }
-            if !targeted, insertionIndex == nil {
-                isDropTarget = false
-                draggingTaskID = nil
-            }
+            dropIndicatorState.setColumnTarget(targeted, taskCount: tasks.count)
         }
     }
 
@@ -451,7 +557,7 @@ struct KanbanColumnView: View {
                 .font(.system(size: 12))
                 .foregroundStyle(FocusTheme.secondaryText)
         }
-        .frame(maxWidth: .infinity, minHeight: 144, alignment: .center)
+        .frame(maxWidth: .infinity, alignment: .center)
         .accessibilityElement(children: .combine)
     }
 
@@ -467,21 +573,25 @@ struct KanbanColumnView: View {
     private var emptyStateCopy: String {
         switch stage {
         case .backlog: "Capture unscheduled work"
-        case .thisWeek: "Upcoming work"
-        case .today: "Choose focus work"
+        case .thisWeek: "Plan work for this week"
+        case .today: "Move or add work here to focus"
         case nil: "Completed tasks appear here"
         }
     }
 
     private func focusFooter(action: @escaping () -> Void) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Divider()
+        VStack(alignment: .leading, spacing: 8) {
+            Text(summaryText)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(FocusTheme.secondaryText)
+                .monospacedDigit()
+                .frame(maxWidth: .infinity, alignment: .center)
 
             Button(action: action) {
-                Label("Start Focus", systemImage: "scope")
+                Label("Start Focus", systemImage: "play.fill")
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(FocusActionButtonStyle(prominent: true))
+            .buttonStyle(FocusActionButtonStyle(prominent: true, accent: FocusTheme.signalAccent))
             .disabled(tasks.isEmpty || isAddingTask)
             .keyboardShortcut(.return, modifiers: [.command])
             .accessibilityHint(
@@ -492,45 +602,60 @@ struct KanbanColumnView: View {
                         : "Starts a focus session with all tasks in Today"
             )
 
-            if tasks.isEmpty {
-                Text("Add a task to Today to start focus.")
+            if tasks.isEmpty || isAddingTask {
+                Text(
+                    isAddingTask
+                        ? "Finish or cancel task entry to start focus."
+                        : "Move or add tasks to Today to begin a focus session."
+                )
                     .font(.system(size: 11))
                     .foregroundStyle(FocusTheme.secondaryText)
                     .frame(maxWidth: .infinity, alignment: .center)
             }
         }
         .padding(.horizontal, 10)
-        .padding(.top, 6)
+        .padding(.top, 8)
         .padding(.bottom, 10)
     }
 
     private var columnHeader: some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title.uppercased())
-                .font(.system(size: 11, weight: .semibold))
-                .tracking(0.8)
-                .foregroundStyle(isToday ? FocusTheme.focusAccent : FocusTheme.primaryText)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 7) {
+                if isToday {
+                    RoundedRectangle(cornerRadius: 1.5)
+                        .fill(FocusTheme.signalAccent)
+                        .frame(width: 3, height: 16)
+                        .accessibilityHidden(true)
+                }
+                Text(title)
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(isToday ? FocusTheme.signalAccent : FocusTheme.primaryText)
+            }
 
             Text(summaryText)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(FocusTheme.secondaryText)
                 .monospacedDigit()
         }
-        .padding(.horizontal, 12)
-        .frame(maxWidth: .infinity, minHeight: 58, alignment: .leading)
+        .padding(.horizontal, 14)
+        .padding(.top, 13)
+        .padding(.bottom, 10)
+        .frame(maxWidth: .infinity, minHeight: 62, alignment: .leading)
     }
 
     private var summaryText: String {
         let taskLabel = summary.count == 1 ? "task" : "tasks"
-        guard title != "Done" else { return "\(summary.count) completed" }
-        return "\(summary.count) \(taskLabel) - \(FocusDurationFormatter.string(forMinutes: summary.estimatedDurationMinutes))"
+        guard title != "Done" else {
+            return "\(summary.count) completed · \(completedTodayCount ?? 0) today"
+        }
+        return "\(summary.count) \(taskLabel) · \(FocusDurationFormatter.string(forMinutes: summary.estimatedDurationMinutes))"
     }
 
     private var columnBorder: Color {
-        if isDropTarget {
-            return (isToday ? FocusTheme.focusAccent : FocusTheme.accent).opacity(0.8)
+        if dropIndicatorState.isDropTarget {
+            return FocusTheme.signalAccent
         }
-        return FocusTheme.border
+        return isToday ? FocusTheme.signalAccent.opacity(0.78) : FocusTheme.border
     }
 
     private func handleDrop(_ items: [String], at index: Int?) -> Bool {
@@ -544,10 +669,12 @@ struct KanbanColumnView: View {
     }
 
     private func resetDropState() {
-        insertionIndex = nil
-        isDropTarget = false
-        isColumnDropTarget = false
+        clearDropIndicators()
         draggingTaskID = nil
+    }
+
+    private func clearDropIndicators() {
+        dropIndicatorState.clear()
     }
 
 }
@@ -557,6 +684,7 @@ struct KanbanDragSource<Preview: View>: NSViewRepresentable {
     let preview: Preview
     let onPressed: () -> Void
     let onReleased: () -> Void
+    let onDoubleClick: () -> Void
     let onStarted: () -> Void
     let onEnded: () -> Void
 
@@ -566,6 +694,7 @@ struct KanbanDragSource<Preview: View>: NSViewRepresentable {
             previewImage: renderedPreview,
             onPressed: onPressed,
             onReleased: onReleased,
+            onDoubleClick: onDoubleClick,
             onStarted: onStarted,
             onEnded: onEnded
         )
@@ -576,6 +705,7 @@ struct KanbanDragSource<Preview: View>: NSViewRepresentable {
         nsView.previewImage = renderedPreview
         nsView.onPressed = onPressed
         nsView.onReleased = onReleased
+        nsView.onDoubleClick = onDoubleClick
         nsView.onStarted = onStarted
         nsView.onEnded = onEnded
     }
@@ -592,6 +722,7 @@ final class DragSourceView: NSView, NSDraggingSource {
     var previewImage: NSImage?
     var onPressed: () -> Void
     var onReleased: () -> Void
+    var onDoubleClick: () -> Void
     var onStarted: () -> Void
     var onEnded: () -> Void
 
@@ -604,6 +735,7 @@ final class DragSourceView: NSView, NSDraggingSource {
         previewImage: NSImage?,
         onPressed: @escaping () -> Void,
         onReleased: @escaping () -> Void,
+        onDoubleClick: @escaping () -> Void,
         onStarted: @escaping () -> Void,
         onEnded: @escaping () -> Void
     ) {
@@ -611,6 +743,7 @@ final class DragSourceView: NSView, NSDraggingSource {
         self.previewImage = previewImage
         self.onPressed = onPressed
         self.onReleased = onReleased
+        self.onDoubleClick = onDoubleClick
         self.onStarted = onStarted
         self.onEnded = onEnded
         super.init(frame: .zero)
@@ -629,6 +762,9 @@ final class DragSourceView: NSView, NSDraggingSource {
     override func mouseUp(with event: NSEvent) {
         mouseDownPoint = nil
         onReleased()
+        if event.clickCount == 2 {
+            onDoubleClick()
+        }
     }
 
     override func mouseDragged(with event: NSEvent) {

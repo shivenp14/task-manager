@@ -37,7 +37,6 @@ struct MainTaskView: View {
 
         VStack(spacing: 0) {
             boardToolbar(repository: repository)
-            Rectangle().fill(FocusTheme.border).frame(height: 1)
             KanbanBoardView(tasks: tasks, repository: repository, onStartFocus: startFocus)
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
         }
@@ -49,27 +48,17 @@ struct MainTaskView: View {
         let summary = repository.pendingSummary(from: tasks)
 
         return HStack(spacing: 12) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Focus Tasks")
-                    .font(.system(size: 19, weight: .bold))
-                    .foregroundStyle(FocusTheme.primaryText)
-                    .lineLimit(1)
-                Text("Organize your work, then focus on today's tasks.")
-                    .font(.system(size: 11))
-                    .foregroundStyle(FocusTheme.secondaryText)
-                    .lineLimit(1)
-            }
+            Text("Focus Tasks")
+                .font(.system(size: 20, weight: .semibold))
+                .foregroundStyle(FocusTheme.primaryText)
+                .lineLimit(1)
             Spacer()
             Text("\(summary.count) pending  ·  estimated \(FocusDurationFormatter.string(forMinutes: summary.estimatedDurationMinutes))")
-                .font(.system(size: 11, weight: .semibold))
-                .foregroundStyle(FocusTheme.primaryText)
+                .font(.system(size: 11, weight: .medium))
+                .foregroundStyle(FocusTheme.secondaryText)
                 .monospacedDigit()
                 .lineLimit(1)
                 .minimumScaleFactor(0.8)
-                .padding(.horizontal, 9)
-                .frame(minHeight: FocusTheme.minimumInteractiveTarget)
-                .background(FocusTheme.raisedBackground, in: Capsule())
-                .overlay(Capsule().stroke(FocusTheme.border, lineWidth: 1))
             SettingsLink {
                 ToolbarSettingsLabel()
             }
@@ -78,8 +67,8 @@ struct MainTaskView: View {
             .help("Open settings")
         }
         .padding(.horizontal, 18)
-        .padding(.top, 24)
-        .padding(.bottom, 12)
+        .padding(.top, 18)
+        .padding(.bottom, 10)
     }
 
     private func boardFocusBar(repository: TaskRepository) -> some View {

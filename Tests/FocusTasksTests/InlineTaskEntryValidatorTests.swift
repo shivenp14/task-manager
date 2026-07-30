@@ -1,6 +1,16 @@
 import Testing
 @testable import FocusTasks
 
+@Test func taskEntryDefaultsToAValidTwentyFiveMinuteEstimate() throws {
+    let entry = try InlineTaskEntryValidator.validate(
+        title: "Default duration",
+        duration: InlineTaskEntryValidator.defaultDuration,
+        unit: .minutes
+    )
+
+    #expect(entry.estimatedDurationMinutes == 25)
+}
+
 @Test func taskEntryValidationTrimsTitleAndNormalizesMinutes() throws {
     let entry = try InlineTaskEntryValidator.validate(
         title: "  Review proposal  ",
