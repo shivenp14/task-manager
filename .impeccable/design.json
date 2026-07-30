@@ -1,0 +1,249 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-07-29T17:39:32Z",
+  "title": "Design System: Focus Tasks",
+  "extensions": {
+    "colorMeta": {
+      "accent-lime": {
+        "role": "primary",
+        "displayName": "Signal Lime",
+        "canonical": "#C8E45B",
+        "tonalRamp": ["#1C2305", "#313D09", "#4B5C10", "#6B811B", "#8FAA2C", "#B1CE43", "#D2EA75", "#F0F8C7"]
+      },
+      "canvas": {
+        "role": "neutral",
+        "displayName": "Deep Canvas",
+        "canonical": "#0B0C0D",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#B0B5B8", "#EEF0F1"]
+      },
+      "region": {
+        "role": "neutral",
+        "displayName": "Command Region",
+        "canonical": "#121416",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#B0B5B8", "#EEF0F1"]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Task Charcoal",
+        "canonical": "#1C1F21",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#B0B5B8", "#EEF0F1"]
+      },
+      "card-hover": {
+        "role": "neutral",
+        "displayName": "Responsive Charcoal",
+        "canonical": "#23272A",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#B0B5B8", "#EEF0F1"]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Quiet Edge",
+        "canonical": "#2C3033",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#B0B5B8", "#EEF0F1"]
+      },
+      "text-primary": {
+        "role": "neutral",
+        "displayName": "Primary Ink",
+        "canonical": "#F1F3EF",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#B0B5B8", "#F1F3EF"]
+      },
+      "text-secondary": {
+        "role": "neutral",
+        "displayName": "Secondary Ink",
+        "canonical": "#A5AAA2",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#7B8186", "#A5AAA2", "#EEF0F1"]
+      },
+      "text-tertiary": {
+        "role": "neutral",
+        "displayName": "Tertiary Ink",
+        "canonical": "#6C726A",
+        "tonalRamp": ["#0B0C0D", "#17191B", "#26292C", "#3A3E42", "#575C61", "#6C726A", "#B0B5B8", "#EEF0F1"]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Window and focus-panel headings only."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Column headings, active task titles, and compact section titles."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Task names and normal interface content."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Durations, counts, buttons, state labels, and supporting metadata."
+      },
+      "timer": {
+        "displayName": "Timer",
+        "purpose": "Countdown values and changing time data with stable-width digits."
+      }
+    },
+    "shadows": [
+      {
+        "name": "drag-preview",
+        "value": "0 5px 20px rgba(0, 0, 0, 0.28)",
+        "purpose": "Temporary elevation while a task card is actively dragged; never used at rest."
+      }
+    ],
+    "motion": [
+      {
+        "name": "quick",
+        "value": "140ms ease-out",
+        "purpose": "Hover, press, and direct manipulation feedback."
+      },
+      {
+        "name": "standard",
+        "value": "180ms ease-out",
+        "purpose": "Selection, task movement, and focus-state changes without bounce."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "minimum-window",
+        "value": "720pt"
+      },
+      {
+        "name": "default-window",
+        "value": "940pt"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The single immediate action in a local decision area.",
+      "html": "<button class=\"ds-button-primary\">START FOCUS</button>",
+      "css": ".ds-button-primary { height: 30px; padding: 0 14px; border: 1px solid #C8E45B; border-radius: 8px; background: #C8E45B; color: #0B0C0D; font: 600 11px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0.01em; transition: background 140ms ease-out, border-color 140ms ease-out, opacity 140ms ease-out; } .ds-button-primary:hover { background: #D2EA75; border-color: #D2EA75; } .ds-button-primary:active { opacity: 0.72; } .ds-button-primary:focus-visible { outline: 2px solid #C8E45B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "A compact opaque control for supporting actions.",
+      "html": "<button class=\"ds-button-secondary\">EDIT DURATION</button>",
+      "css": ".ds-button-secondary { height: 30px; padding: 0 12px; border: 1px solid #2C3033; border-radius: 8px; background: #1C1F21; color: #F1F3EF; font: 500 11px -apple-system, BlinkMacSystemFont, sans-serif; transition: background 140ms ease-out, border-color 140ms ease-out; } .ds-button-secondary:hover { background: #23272A; border-color: #3A3F43; } .ds-button-secondary:active { background: #17191B; } .ds-button-secondary:focus-visible { outline: 2px solid #C8E45B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Kanban Region",
+      "kind": "custom",
+      "refersTo": "kanban-region",
+      "description": "A bounded planning stage whose rounded silhouette replaces internal divider lines.",
+      "html": "<section class=\"ds-kanban-region\"><header><strong>THIS WEEK</strong><span>4 tasks · 3h 20m</span></header><div class=\"ds-kanban-stack\"><div>Task cards live here</div></div></section>",
+      "css": ".ds-kanban-region { width: 280px; min-height: 360px; padding: 14px; border: 1px solid #2C3033; border-radius: 12px; background: #121416; color: #F1F3EF; font-family: -apple-system, BlinkMacSystemFont, sans-serif; } .ds-kanban-region header { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; } .ds-kanban-region strong { font-size: 16px; font-weight: 600; } .ds-kanban-region header span { color: #6C726A; font-size: 11px; } .ds-kanban-stack { margin-top: 14px; color: #A5AAA2; font-size: 13px; } .ds-kanban-region:focus-within { border-color: #C8E45B; }"
+    },
+    {
+      "name": "Task Card",
+      "kind": "card",
+      "refersTo": "task-card",
+      "description": "The compact, softly geometric unit shared by planning and focus queues.",
+      "html": "<article class=\"ds-task-card\" tabindex=\"0\"><strong>Review project brief</strong><div><span>45 min</span><span>0 min focused</span></div></article>",
+      "css": ".ds-task-card { padding: 12px; border: 1px solid #2C3033; border-radius: 10px; background: #1C1F21; color: #F1F3EF; font-family: -apple-system, BlinkMacSystemFont, sans-serif; transition: background 140ms ease-out, border-color 140ms ease-out; } .ds-task-card strong { display: block; overflow: hidden; font-size: 13px; font-weight: 500; text-overflow: ellipsis; white-space: nowrap; } .ds-task-card div { display: flex; justify-content: space-between; margin-top: 10px; color: #6C726A; font-size: 11px; } .ds-task-card:hover { background: #23272A; border-color: #3A3F43; } .ds-task-card:focus-visible { outline: 2px solid #C8E45B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Selected Focus Card",
+      "kind": "card",
+      "refersTo": "task-card",
+      "description": "An active task card using a precise accent edge rather than glow or translucent tint.",
+      "html": "<article class=\"ds-focus-card\"><div class=\"ds-focus-status\"><span></span>RUNNING</div><strong>Prepare design handoff</strong><time>18:42</time></article>",
+      "css": ".ds-focus-card { position: relative; padding: 14px; border: 1px solid #C8E45B; border-radius: 10px; background: #1C1F21; color: #F1F3EF; font-family: -apple-system, BlinkMacSystemFont, sans-serif; } .ds-focus-card strong { display: block; margin-top: 9px; font-size: 16px; font-weight: 600; } .ds-focus-card time { display: block; margin-top: 12px; color: #F1F3EF; font: 600 32px 'SF Mono', ui-monospace, monospace; } .ds-focus-status { display: flex; align-items: center; gap: 6px; color: #C8E45B; font-size: 10px; font-weight: 600; letter-spacing: 0.08em; } .ds-focus-status span { width: 6px; height: 6px; border-radius: 50%; background: #C8E45B; } .ds-focus-card:focus-within { outline: 2px solid #C8E45B; outline-offset: 2px; }"
+    },
+    {
+      "name": "Inline Task Field",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "A compact opaque field that belongs inside a Kanban region.",
+      "html": "<label class=\"ds-field\"><span>TASK NAME</span><input value=\"Write launch notes\" /></label>",
+      "css": ".ds-field { display: grid; gap: 6px; color: #6C726A; font: 500 10px -apple-system, BlinkMacSystemFont, sans-serif; letter-spacing: 0.06em; } .ds-field input { height: 30px; padding: 0 10px; border: 1px solid #2C3033; border-radius: 8px; background: #1C1F21; color: #F1F3EF; font: 400 13px -apple-system, BlinkMacSystemFont, sans-serif; outline: none; transition: background 140ms ease-out, border-color 140ms ease-out; } .ds-field input:hover { background: #23272A; } .ds-field input:focus { border-color: #C8E45B; box-shadow: 0 0 0 1px #C8E45B; }"
+    }
+  ],
+  "narrative": {
+    "northStar": "Quiet Mission Control",
+    "overview": "Focus Tasks is a deep-dark native macOS utility for moving deliberately between two modes of work: planning across the Kanban board and executing from the compact focus panel. The board provides the holistic view; the focus panel is the product's defining environment and receives slightly greater visual emphasis.\n\nThe system is monochrome first. Black and charcoal surfaces establish hierarchy through nested, consistently rounded silhouettes. A restrained yellow-green accent appears only where it communicates active intent, focus, progress, or selection. The interface is solid and opaque: no blur, translucent material, decorative glow, or ornamental line work.\n\nStructure comes from meaningful containers rather than a grid of separators. Kanban regions, task cards, focus cards, fields, and controls share one softly geometric component language so moving between planning and focus feels like changing scale, not changing products.",
+    "keyCharacteristics": [
+      "Deep monochrome, opaque surfaces",
+      "Compact, softly geometric utility",
+      "Nested region and card silhouettes",
+      "One restrained yellow-green accent",
+      "Dense, calm, native macOS operation",
+      "Focus view as the strongest product expression"
+    ],
+    "rules": [
+      {
+        "name": "The One Signal Rule",
+        "body": "Yellow-green is the only routine accent and must remain rare enough to identify active intent immediately.",
+        "section": "colors"
+      },
+      {
+        "name": "The Opaque Dark Rule",
+        "body": "Every application surface is solid. Do not use blur, translucency, glass material, or alpha-based layering to create the visual hierarchy.",
+        "section": "colors"
+      },
+      {
+        "name": "The Future Accent Rule",
+        "body": "Treat the accent as a semantic token rather than embedding its value in components so a later user-facing color preference can replace it safely.",
+        "section": "colors"
+      },
+      {
+        "name": "The Weight Has Meaning Rule",
+        "body": "Semibold type marks hierarchy or active state; ordinary task content remains regular or medium so emphasis stays scarce.",
+        "section": "typography"
+      },
+      {
+        "name": "The Stable Time Rule",
+        "body": "Countdown values use monospaced, tabular digits so timer updates never shift surrounding content.",
+        "section": "typography"
+      },
+      {
+        "name": "The Two-Scale Rule",
+        "body": "The Kanban board shows the whole workload; the focus panel shows only the curated working set. Both use the same tokens and shapes, but their information density follows their jobs.",
+        "section": "layout"
+      },
+      {
+        "name": "The Container Earns Its Border Rule",
+        "body": "Outline only a meaningful region, card, field, or control. Do not draw dividers between content that spacing and alignment already separate.",
+        "section": "layout"
+      },
+      {
+        "name": "The Flat at Rest Rule",
+        "body": "A resting application surface has no shadow, glow, blur, or simulated floating effect.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Tonal Nesting Rule",
+        "body": "A child surface is distinguished from its parent by opaque tonal contrast first and a quiet outline only when its boundary needs reinforcement.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Nested Geometry Rule",
+        "body": "Parent regions are always at least as rounded as their child cards, and child cards are always at least as rounded as their internal controls.",
+        "section": "shapes"
+      },
+      {
+        "name": "The No Accidental Pills Rule",
+        "body": "Do not turn ordinary buttons, metadata, tags, or task cards into capsules.",
+        "section": "shapes"
+      }
+    ],
+    "dos": [
+      "Do use bounded rounded regions for each Kanban stage and consistent rounded cards inside them.",
+      "Do preserve a compact scan rhythm with strong alignment and restrained metadata.",
+      "Do keep every surface opaque and derive hierarchy from solid tonal steps.",
+      "Do reserve the accent for focus, progress, selection, keyboard focus, and the immediate primary action.",
+      "Do reuse the same region, card, control, and outline language in the board and focus panel.",
+      "Do let empty space and grouping replace unnecessary separator lines."
+    ],
+    "donts": [
+      "Don't add blur, translucent materials, glass effects, gradients, glow, or ambient animation.",
+      "Don't use blue, green, amber, or other routine accents alongside Signal Lime.",
+      "Don't draw dividers when a rounded container, gap, or alignment already communicates structure.",
+      "Don't turn the interface into a generic dashboard of metrics, floating tiles, or oversized headers.",
+      "Don't soften every element into a pill or inflate corner radii beyond the established hierarchy.",
+      "Don't allow the Kanban board and focus panel to look like separate visual systems."
+    ]
+  }
+}
