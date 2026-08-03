@@ -51,6 +51,7 @@ The toolbar is compact and subordinate to the board.
 - Horizontal scroll indicators use automatic visibility; they must not remain visible when no scrolling is needed.
 - Column headers align to the same top baseline.
 - Task stacks may scroll independently only when their content exceeds the available height. Headers remain fixed and aligned.
+- Vertical task-stack scroll indicators remain hidden at all times; scrolling continues through the mouse wheel, trackpad, and drag auto-scroll.
 - Today’s Start Focus footer remains fixed at the bottom of the Today region while its task stack scrolls.
 
 ## 4. Column design
@@ -122,8 +123,9 @@ Hover must not change card size or cause text reflow.
 - Double-clicking the card opens rename/edit.
 - Dragging the card body moves or reorders the task.
 - Interactive controls inside the card must not initiate a drag.
+- Once dragging begins, remove the source card from the visible stack and close its space immediately; do not leave a stationary placeholder or ghost card behind.
 - Drag preview may use a temporary shadow because it represents actual elevation.
-- Insertion feedback uses one Signal Lime marker and line.
+- Insertion feedback uses only a Primary Ink card outline whose width, height, and corner geometry match the card currently being dragged.
 
 ### Overflow and context menu
 
@@ -297,5 +299,6 @@ The specification is satisfied when:
 8. The board uses one routine accent and opaque tonal surfaces.
 9. The toolbar no longer uses a metrics capsule or generic explanatory subtitle.
 10. Horizontal scroll indicators appear only when needed.
-11. Existing accessibility and keyboard behavior is not intentionally removed.
-12. Automated tests cover the 25-minute creation default, all-Today session ordering, and undo state restoration.
+11. Vertical task-stack scroll indicators never appear.
+12. Existing accessibility and keyboard behavior is not intentionally removed.
+13. Automated tests cover the 25-minute creation default, all-Today session ordering, and undo state restoration.

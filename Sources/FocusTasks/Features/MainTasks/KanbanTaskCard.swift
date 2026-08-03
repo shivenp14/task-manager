@@ -13,7 +13,6 @@ struct KanbanTaskCard: View {
     let onMoveUp: () -> Void
     let onMoveDown: () -> Void
     @Binding var keyboardFocusedCardID: UUID?
-    @Binding var draggingTaskID: UUID?
     let dragPreview: AnyView?
     let onDragStarted: (() -> Void)?
     let onDragEnded: (() -> Void)?
@@ -27,7 +26,6 @@ struct KanbanTaskCard: View {
 
     var body: some View {
         cardPresentation
-            .opacity(task.id == draggingTaskID ? 0.25 : 1)
             .onHover { isHovered = $0 }
             .animation(reduceMotion ? nil : FocusTheme.Motion.quick, value: isHovered)
             .accessibilityElement(children: .contain)
@@ -60,9 +58,9 @@ struct KanbanTaskCard: View {
             }
             .overlay {
                 if isPointerPressed {
-                    cardShape.stroke(FocusTheme.focusAccent.opacity(0.55), lineWidth: 1)
+                    cardShape.stroke(FocusTheme.signalAccent.opacity(0.55), lineWidth: 1)
                 } else if showsKeyboardFocus && (isKeyboardFocused || keyboardFocusedCardID == task.id) {
-                    cardShape.stroke(FocusTheme.focusAccent.opacity(0.9), lineWidth: 2)
+                    cardShape.stroke(FocusTheme.signalAccent.opacity(0.9), lineWidth: 2)
                 }
             }
             .contentShape(cardShape)
@@ -193,12 +191,16 @@ struct KanbanTaskCard: View {
                 .frame(width: 26, height: 28)
                 .help("Task actions")
             }
-            .opacity(isHovered || isKeyboardFocused ? 1 : 0)
-            .allowsHitTesting(isHovered || isKeyboardFocused)
+            .opacity(showsPointerControls ? 1 : 0)
+            .allowsHitTesting(showsPointerControls)
         }
         .padding(.leading, 6)
         .padding(.trailing, 7)
         .frame(maxHeight: .infinity, alignment: .center)
+    }
+
+    private var showsPointerControls: Bool {
+        isHovered || (showsKeyboardFocus && isKeyboardFocused)
     }
 
     @ViewBuilder

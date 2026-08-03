@@ -52,6 +52,7 @@ struct KanbanBoardView: View {
 
     @State private var keyboardFocusedCardID: UUID?
     @State private var draggingTaskID: UUID?
+    @State private var draggingCardSize: CGSize?
     @State private var toast: BoardToast?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -84,8 +85,9 @@ struct KanbanBoardView: View {
                             onDrop: drop,
                             onReorder: reorder,
                              onStartFocus: stage == .today ? onStartFocus : nil,
-                             keyboardFocusedCardID: $keyboardFocusedCardID,
-                             draggingTaskID: $draggingTaskID
+                            keyboardFocusedCardID: $keyboardFocusedCardID,
+                            draggingTaskID: $draggingTaskID,
+                            draggingCardSize: $draggingCardSize
                         )
                     }
 
@@ -108,8 +110,9 @@ struct KanbanBoardView: View {
                         onDrop: drop,
                         onReorder: reorder,
                          onStartFocus: nil,
-                         keyboardFocusedCardID: $keyboardFocusedCardID,
-                         draggingTaskID: $draggingTaskID
+                        keyboardFocusedCardID: $keyboardFocusedCardID,
+                        draggingTaskID: $draggingTaskID,
+                        draggingCardSize: $draggingCardSize
                     )
                 }
                 .padding(14)
@@ -343,11 +346,13 @@ struct KanbanColumnView: View {
     let onStartFocus: (() -> Void)?
     @Binding var keyboardFocusedCardID: UUID?
     @Binding var draggingTaskID: UUID?
+    @Binding var draggingCardSize: CGSize?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var isAddingTask = false
     @State private var dropIndicatorState = KanbanDropIndicatorState()
     @State private var isAddTaskHovered = false
+    @State private var taskCardSizes: [UUID: CGSize] = [:]
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
@@ -355,12 +360,20 @@ struct KanbanColumnView: View {
 
             GeometryReader { stackProxy in
                 ScrollView(.vertical) {
-                    LazyVStack(alignment: .leading, spacing: 8) {
+                    LazyVStack(alignment: .leading, spacing: 0) {
                         if tasks.isEmpty {
+                            if showsDropPlaceholder(at: 0) {
+                                dropPlaceholder(at: 0)
+                            }
                             if stage != nil {
                                 addTaskControl
+                                    .padding(.top, showsDropPlaceholder(at: 0) ? 8 : 0)
                             }
                             emptyState
+                                .padding(
+                                    .top,
+                                    stage != nil || showsDropPlaceholder(at: 0) ? 8 : 0
+                                )
                                 .frame(
                                     minHeight: max(144, stackProxy.size.height - (stage == nil ? 20 : 64))
                                 )
@@ -368,11 +381,13 @@ struct KanbanColumnView: View {
                             taskCards
                             if stage != nil {
                                 addTaskControl
+                                    .padding(.top, hasVisibleStackItem ? 8 : 0)
                             }
                         }
                     }
                     .padding(10)
                 }
+                .scrollIndicators(.hidden)
                 .frame(maxHeight: .infinity)
             }
             .frame(maxHeight: .infinity)
@@ -389,21 +404,21 @@ struct KanbanColumnView: View {
         )
         .overlay {
             RoundedRectangle(cornerRadius: FocusTheme.Radius.region, style: .continuous)
-                .stroke(columnBorder, lineWidth: isToday || dropIndicatorState.isDropTarget ? 1.5 : 1)
+                .stroke(columnBorder, lineWidth: isToday ? 1.5 : 1)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
         }
-         .dropDestination(for: String.self) { items, _ in
-             handleDrop(items, at: nil)
-         } isTargeted: {
-             setColumnDropTarget($0)
-         }
-         .onChange(of: draggingTaskID) { _, taskID in
-             if taskID == nil {
-                 resetDropState()
-             }
-         }
-         .contentShape(Rectangle())
+        .dropDestination(for: String.self) { items, _ in
+            handleDrop(items, at: nil)
+        } isTargeted: {
+            setColumnDropTarget($0)
+        }
+        .onChange(of: draggingTaskID) { _, taskID in
+            if taskID == nil {
+                resetDropState()
+            }
+        }
+        .contentShape(Rectangle())
         .simultaneousGesture(TapGesture().onEnded(clearKeyboardFocus))
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(title), \(summary.count) tasks")
@@ -412,6 +427,13 @@ struct KanbanColumnView: View {
     @ViewBuilder
     private var taskCards: some View {
         ForEach(Array(tasks.enumerated()), id: \.element.id) { index, task in
+            let isDraggingTask = task.id == draggingTaskID
+
+            if showsDropPlaceholder(at: index) {
+                dropPlaceholder(at: index)
+                    .padding(.top, placeholderTopPadding(at: index))
+            }
+
             KanbanTaskCard(
                 task: task,
                 onRename: { onRename(task, $0) },
@@ -423,29 +445,76 @@ struct KanbanColumnView: View {
                 onMoveUp: { onReorder(task, index - 1) },
                 onMoveDown: { onReorder(task, index + 1) },
                 keyboardFocusedCardID: $keyboardFocusedCardID,
-                 draggingTaskID: $draggingTaskID,
-                 dragPreview: AnyView(dragPreview(for: task, width: width)),
-                 onDragStarted: { draggingTaskID = task.id },
-                 onDragEnded: resetDropState
-             )
-            .overlay(alignment: .top) {
-                if dropIndicatorState.insertionIndex == index {
-                    insertionIndicator
-                        .offset(y: -9)
+                dragPreview: AnyView(dragPreview(for: task, width: width)),
+                onDragStarted: { beginDragging(task.id) },
+                onDragEnded: resetDropState
+            )
+            .background {
+                GeometryReader { cardProxy in
+                    Color.clear
+                        .onAppear {
+                            cacheCardSize(cardProxy.size, for: task.id)
+                        }
+                        .onChange(of: cardProxy.size) { _, size in
+                            cacheCardSize(size, for: task.id)
+                        }
                 }
             }
-            .overlay(alignment: .bottom) {
-                if index == tasks.count - 1, dropIndicatorState.insertionIndex == tasks.count {
-                    insertionIndicator
-                        .offset(y: 9)
-                }
-            }
+            .frame(height: isDraggingTask ? 0 : nil)
+            .clipped()
+            .opacity(isDraggingTask ? 0 : 1)
+            .allowsHitTesting(!isDraggingTask)
+            .accessibilityHidden(isDraggingTask)
+            .padding(.top, cardTopPadding(at: index))
             .dropDestination(for: String.self) { items, _ in
                 handleDrop(items, at: index)
             } isTargeted: { targeted in
                 setInsertionTarget(targeted, index: index)
             }
+
+            if index == tasks.count - 1, showsDropPlaceholder(at: tasks.count) {
+                dropPlaceholder(at: tasks.count)
+                    .padding(.top, placeholderTopPadding(at: tasks.count))
+            }
         }
+    }
+
+    private func cardTopPadding(at index: Int) -> CGFloat {
+        guard tasks[index].id != draggingTaskID else { return 0 }
+        if showsDropPlaceholder(at: index) {
+            return 8
+        }
+        let hasVisibleCardBefore = tasks[..<index].contains { $0.id != draggingTaskID }
+        return hasVisibleCardBefore ? 8 : 0
+    }
+
+    private func placeholderTopPadding(at index: Int) -> CGFloat {
+        let hasVisibleCardBefore = tasks[..<index].contains { $0.id != draggingTaskID }
+        return hasVisibleCardBefore ? 8 : 0
+    }
+
+    private var hasVisibleStackItem: Bool {
+        tasks.contains { $0.id != draggingTaskID }
+            || dropIndicatorState.insertionIndex != nil
+    }
+
+    private func showsDropPlaceholder(at index: Int) -> Bool {
+        draggingTaskID != nil
+            && draggingCardSize != nil
+            && dropIndicatorState.insertionIndex == index
+    }
+
+    private func beginDragging(_ taskID: UUID) {
+        withAnimation(reduceMotion ? nil : FocusTheme.Motion.quick) {
+            draggingCardSize = taskCardSizes[taskID]
+                ?? CGSize(width: width - 20, height: 64)
+            draggingTaskID = taskID
+        }
+    }
+
+    private func cacheCardSize(_ size: CGSize, for taskID: UUID) {
+        guard size.width > 0, size.height > 0, taskCardSizes[taskID] != size else { return }
+        taskCardSizes[taskID] = size
     }
 
     private func dragPreview(for task: TaskRecord, width: CGFloat) -> some View {
@@ -460,7 +529,6 @@ struct KanbanColumnView: View {
             onMoveUp: {},
             onMoveDown: {},
             keyboardFocusedCardID: .constant(nil),
-            draggingTaskID: .constant(nil),
             dragPreview: nil,
             onDragStarted: nil,
             onDragEnded: nil
@@ -470,20 +538,20 @@ struct KanbanColumnView: View {
         .shadow(color: .black.opacity(0.22), radius: 10, y: 5)
     }
 
-    private var insertionIndicator: some View {
-        HStack(spacing: 5) {
-            Circle()
-                .fill(FocusTheme.signalAccent)
-                .frame(width: 5, height: 5)
-            Rectangle()
-                .fill(FocusTheme.signalAccent)
-                .frame(height: 2)
-        }
-        .padding(.horizontal, 2)
-        .frame(height: 10)
-        .transition(.opacity)
-        .allowsHitTesting(false)
-        .accessibilityHidden(true)
+    private func dropPlaceholder(at index: Int) -> some View {
+        RoundedRectangle(cornerRadius: FocusTheme.Radius.card, style: .continuous)
+            .stroke(FocusTheme.primaryText, lineWidth: 1.5)
+            .frame(
+                width: draggingCardSize?.width,
+                height: draggingCardSize?.height ?? 64
+            )
+            .transition(.opacity.combined(with: .scale(scale: 0.985)))
+            .dropDestination(for: String.self) { items, _ in
+                handleDrop(items, at: index)
+            } isTargeted: { targeted in
+                setInsertionTarget(targeted, index: index)
+            }
+            .accessibilityHidden(true)
     }
 
     @ViewBuilder
@@ -652,9 +720,6 @@ struct KanbanColumnView: View {
     }
 
     private var columnBorder: Color {
-        if dropIndicatorState.isDropTarget {
-            return FocusTheme.signalAccent
-        }
         return isToday ? FocusTheme.signalAccent.opacity(0.78) : FocusTheme.border
     }
 
@@ -671,6 +736,7 @@ struct KanbanColumnView: View {
     private func resetDropState() {
         clearDropIndicators()
         draggingTaskID = nil
+        draggingCardSize = nil
     }
 
     private func clearDropIndicators() {
